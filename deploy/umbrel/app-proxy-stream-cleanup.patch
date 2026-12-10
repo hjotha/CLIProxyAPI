@@ -1,0 +1,23 @@
+--- a/proxy.js
++++ b/proxy.js
+@@ -20,11 +20,17 @@
+ }
+
+-function onProxyReq(proxyReq, req, res, config) {
++function onProxyReq(proxyReq, req, res) {
+   // "Value may be undefined if the socket is destroyed (for example, if the client disconnected)."
+   // More details here: https://nodejs.org/api/net.html#socketremoteaddress
+-  if (req.socket.remoteAddress === undefined) {
+-    return res.end();
++  if (res.destroyed || req.socket.remoteAddress === undefined) {
++    proxyReq.destroy();
++    return;
+   }
+
++  // The request body can finish before the client cancels a streaming response.
++  res.once("close", () => {
++    if (!res.writableFinished) proxyReq.destroy();
++  });
++
+   // If we don't trust the upstream, we'll set the x-forwarded headers
+   // Upstream could be a proxy and therefore trusted
